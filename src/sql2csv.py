@@ -114,12 +114,14 @@ def strip_whitespaces(tpl):
     return [item.strip() for item in tpl]
 
 
-def stringify_items(row):
-    """ Loop thru each item and Json-encode dicts """
+def stringify_items(row, null=None):
+    """ Replace SQL NULLs and JSON-encode dicts """
 
     row = list(row)
     for k, item in enumerate(row):
-        if (isinstance(item, dict)):
+        if item is None:
+            row[k] = null
+        elif isinstance(item, dict):
             row[k] = json.dumps(item)
 
     return tuple(row)
@@ -217,7 +219,9 @@ def stdin_to_csv(delimiter=',', quotechar='"'):
     file_to_stdout(remove=True)
 
 
-def query_to_csv(engine, host, user, port, password, database, query, headers=False, out_type='stdout', destination_file=None, delimiter=',', quotechar='"', print_info=1000):
+def query_to_csv(engine, host, user, port, password, database, query,
+                 headers=False, out_type='stdout', destination_file=None,
+                 delimiter=',', quotechar='"', print_info=1000, null=None):
     """ Run a query and store the result to a CSV file """
 
     # Get SQL connection
@@ -253,7 +257,7 @@ def query_to_csv(engine, host, user, port, password, database, query, headers=Fa
             if out_type == 'file' and i % print_info == 0:
                 print('  ...%s rows written' % "{:,}".format(i))
 
-            row = stringify_items(row)
+            row = stringify_items(row, null=null)
 
             writer.writerow(row)
 
@@ -307,6 +311,8 @@ def main():
                         help="CSV quote character", default='"')
     parser.add_argument("-t", "--headers", action='store_true',
                         help="Include headers")
+    parser.add_argument("--null", metavar="TEXT",
+                        help="Text for SQL NULL values (default: empty field)")
     args = parser.parse_args()
 
     # Set default port
@@ -332,7 +338,8 @@ def main():
         out_type=args.out,
         destination_file=args.destination_file,
         delimiter=args.delimiter,
-        quotechar=args.quotechar
+        quotechar=args.quotechar,
+        null=args.null
     )
 
 

@@ -220,6 +220,13 @@ class Test(unittest.TestCase):
         assert sql2csv.stringify_items((1, 2, {'a': True, 'b': False, 'c': 'some string'})) == (
             1, 2, '{"a": true, "b": false, "c": "some string"}')
 
+    def test_stringify_items_null(self):
+        row = (None, '', 0, False, 'NULL', {'nested': None})
+        assert sql2csv.stringify_items(row)[0] is None
+        assert sql2csv.stringify_items(row, null='')[0] == ''
+        assert sql2csv.stringify_items(row, null='N/A') == (
+            'N/A', '', 0, False, 'NULL', '{"nested": null}')
+
     @patch('sys.stdin.isatty')
     def test_has_stdin_input(self, mocked):
         mocked.return_value = True
@@ -296,6 +303,25 @@ class Test(unittest.TestCase):
 3,18,world,2018-12-08 12:17:12"""
             finally:
                 sys.stdout = saved_stdout
+
+    def test_query_to_csv_null_marker(self):
+        for db_config in self.db_configs.values():
+            with self.subTest(engine=db_config['engine']):
+                dest_file = os.path.join(self.tmp_dir, 'null.csv')
+                sql2csv.query_to_csv(
+                    engine=db_config['engine'],
+                    host=db_config['host'],
+                    user=db_config['user'],
+                    port=db_config['port'],
+                    password=db_config['password'],
+                    database=db_config['db'],
+                    query="SELECT NULL, '', 0, 'NULL'",
+                    out_type='file',
+                    destination_file=dest_file,
+                    null='not,set'
+                )
+                with open(dest_file, newline='') as content_file:
+                    assert content_file.read() == '"not,set",,0,NULL\r\n'
 
     def test_query_to_csv_mysql(self):
         db_config = self.db_configs['mysql']
@@ -439,7 +465,7 @@ class Test(unittest.TestCase):
             engine='mysql', host='127.0.0.1', user='root', port=3306,
             password='', database='my_db', query='SELECT 1', headers=False,
             out_type='stdout', destination_file=None, delimiter=',',
-            quotechar='"'
+            quotechar='"', null=None
         )
 
     @patch.object(sql2csv, 'has_stdin_input', return_value=False)
@@ -447,7 +473,7 @@ class Test(unittest.TestCase):
     def test_main_args_postgresql_file(self, mocked_query_to_csv, mocked_stdin):
         with patch('sys.argv', ['sql2csv', '-e', 'postgresql', '-u', 'db_user',
                                 '-d', 'my_db', '-q', 'SELECT 1', '-t',
-                                '-f', 'out.csv']):
+                                '-f', 'out.csv', '--null=NULL']):
             sql2csv.main()
 
         kwargs = mocked_query_to_csv.call_args.kwargs
@@ -456,6 +482,7 @@ class Test(unittest.TestCase):
         assert kwargs['headers'] is True
         assert kwargs['out_type'] == 'file'
         assert kwargs['destination_file'] == 'out.csv'
+        assert kwargs['null'] == 'NULL'
 
     def test_query_to_csv_postgresql_json(self):
         db_config = self.db_configs['pg']

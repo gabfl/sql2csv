@@ -84,12 +84,21 @@ id,some_int,some_str,some_date
 3,18,world,2018-12-08 12:17:12
 ```
 
+### SQL NULL values
+
+By default, SQL `NULL` values and empty strings both produce empty fields.
+For MySQL and PostgreSQL queries, use `--null=TEXT` to choose a marker that
+doesn't occur in your data. For example, with `--null=NULL` the query
+`SELECT NULL, '', 0` produces `NULL,,0`. Piped text has no SQL type information,
+so this option applies only to database queries.
+
 ## Usage
 
 ```bash
 usage: sql2csv [-h] [-e {mysql,postgresql}] [-H HOST] [-P PORT] -u USER
                [-p PASSWORD] -d DATABASE -q QUERY [-o {stdout,file}]
                [-f DESTINATION_FILE] [-D DELIMITER] [-Q QUOTECHAR] [-t]
+               [--null TEXT]
 
 optional arguments:
   -h, --help            show this help message and exit
@@ -113,4 +122,5 @@ optional arguments:
   -Q QUOTECHAR, --quotechar QUOTECHAR
                         CSV quote character
   -t, --headers         Include headers
+  --null TEXT           Text for SQL NULL values (default: empty field)
 ```
